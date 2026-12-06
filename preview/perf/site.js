@@ -82,7 +82,7 @@ let wAcc=0,wT;scene.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)<=Math.abs
 cards.forEach(c=>c.addEventListener('click',()=>{if(pyre.dataset.justDragged)return;const i=+c.dataset.i;
   if(c.classList.contains('is-front'))play(i);else goTo(i);}));
 let rsT;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{measure();render();},120);});
-measure();render();
+render();requestAnimationFrame(()=>setTimeout(()=>{measure();render();}));
 // first view: the cards fan out from the title track
 new IntersectionObserver((es,o)=>{if(!es[0].isIntersecting)return;o.disconnect();if(RM)return;
   const t0=performance.now(),D=1500;const f=now=>{const q=Math.min(1,(now-t0)/D);spread=1-Math.pow(1-q,4);render();if(q<1)requestAnimationFrame(f);};
