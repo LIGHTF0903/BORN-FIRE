@@ -200,10 +200,11 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
                           if(e.data===YT.PlayerState.ENDED){holdUntil=Date.now()+5000;wake();e.target.seekTo(START,true);e.target.playVideo();}}
       }});
   };
-  // preview (perf): the YouTube player (~1.2 MB) loads only after the first screen has painted (page load, or 2.5 s at the latest)
+  // preview (perf): the YouTube player (~1.2 MB) starts loading right after the first screen has actually painted
+  // (first-contentful-paint), so it is never part of what the first screen waits for; 4 s fallback where paint timing is missing
   function loadYT(){if(loadYT.done||SAVE)return;loadYT.done=1;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
-  if(document.readyState==='complete')setTimeout(loadYT,0);else addEventListener('load',()=>setTimeout(loadYT,0));
-  setTimeout(loadYT,2500);
+  try{const po=new PerformanceObserver(l=>{if(l.getEntries().some(e=>e.name==='first-contentful-paint')){po.disconnect();setTimeout(loadYT,0);}});po.observe({type:'paint',buffered:true});}catch(_){}
+  setTimeout(loadYT,4000);
   btn.addEventListener('click',()=>{
     if(!ready)return;
     const unmute=!stage.classList.contains('unmuted');
