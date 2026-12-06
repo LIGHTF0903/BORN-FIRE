@@ -3,4 +3,4 @@ Allow: /
 
 Sitemap: https://bornfire.callingchoir.com/sitemap.xml
 
-#DaumWebMasterTool:91c2e751d065117592ea1ae6ba5efcdd14a4302dd37a6fa9348867e1576f949d:bP4otEqnO6ueGvsUbhOWPQ==
+#DaumWebMasterTool:5a8ae3cc935a526a112e46412bf84c094d347c18785d75234e9fb1dc709b29c6:bP4otEqnO6ueGvsUbhOWPQ==
