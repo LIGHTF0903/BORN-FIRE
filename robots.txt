@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 
 Sitemap: https://bornfire.callingchoir.com/sitemap.xml
+
+#DaumWebMasterTool:91c2e751d065117592ea1ae6ba5efcdd14a4302dd37a6fa9348867e1576f949d:bP4otEqnO6ueGvsUbhOWPQ==
