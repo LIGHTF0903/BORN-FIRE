@@ -13,28 +13,19 @@ const N=TRACKS.length;
 const badge=i=>i===TITLE?'<span class="badge">TITLE</span>':isBonus(TRACKS[i][2])?'<span class="badge badge--bonus">BONUS</span>':'';
 const PLAYSVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>';
 const photo=i=>`../cards/${TRACKS[i][0]}.webp`;   // preview (holy-video): WebP 80 copies of assets/cards
-// preview (holy-video): photos below the hero ([data-bg]) load after the hero video starts, in page order (three at a time, see below),
-// whether or not the visitor scrolls, so on slow connections the video gets the bandwidth first
-// the four font files the first screen doesn't use come first (until then that text shows in Pretendard Bold / a fallback)
-const LATIN='U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';
-// Pretendard: small Latin-only files (../fonts/*.latin.woff2) load now; the full files with Hangul only if Korean is on the page
-const USED='U+0020-007E, U+00A0, U+00A9, U+00B7, U+2014, U+2026, U+2039-203A, U+2190, U+2192-2193, U+21BA';
-const KOREAN='U+1100-11FF, U+3000-303F, U+3130-318F, U+3200-32FF, U+4E00-9FFF, U+AC00-D7A3, U+F900-FAFF, U+FF00-FFEF';
-function loadFonts(){const F=`${PAGE.base}assets/fonts/`,L='../fonts/';
-  [['Pretendard',F+'Pretendard-SemiBold.subset.woff2',{weight:'600',unicodeRange:KOREAN},0],['Pretendard',F+'Pretendard-ExtraBold.subset.woff2',{weight:'800',unicodeRange:KOREAN},0],
-   ['Pretendard',L+'Pretendard-SemiBold.latin.woff2',{weight:'600',unicodeRange:LATIN},0],['Pretendard',L+'Pretendard-ExtraBold.latin.woff2',{weight:'800',unicodeRange:LATIN},0],
-   ['Anton',F+'Anton-latin.woff2',{unicodeRange:LATIN},0],['Pinyon Script',F+'PinyonScript-latin.woff2',{unicodeRange:LATIN},0],
-   // smallest files: only the characters this page uses (added last so they win; the files above are the fallback for anything else)
-   ['Pretendard',L+'Pretendard-SemiBold.used.woff2',{weight:'600',unicodeRange:USED},1],['Pretendard',L+'Pretendard-ExtraBold.used.woff2',{weight:'800',unicodeRange:USED},1],
-   ['Anton',L+'Anton.used.woff2',{unicodeRange:USED},1],['Pinyon Script',L+'PinyonScript.used.woff2',{unicodeRange:USED},1]]
-  .forEach(([fam,url,d,now])=>{try{const f=new FontFace(fam,`url(${url}) format('woff2')`,Object.assign({style:'normal',display:'swap'},d));document.fonts.add(f);if(now)f.load().catch(()=>{});}catch(_){}});}
-function loadDeferred(){if(loadDeferred.done)return;loadDeferred.done=1;loadFonts();
-  document.documentElement.classList.add('late');   // the intro's album cover (CSS) may load now
-  const els=[...document.querySelectorAll('[data-bg],[data-src]')];
-  // three at a time, still in page order (each finished photo starts the next one), so slow connections wait less per request
-  function next(){const el=els.shift();if(!el)return;const u=el.dataset.bg||el.dataset.src,im=new Image();
-    im.onload=im.onerror=()=>{if(el.dataset.src){el.src=u;el.removeAttribute('data-src');}else{el.style.backgroundImage=`url('${u}')`;el.removeAttribute('data-bg');}next();};im.src=u;}
+// photos below the hero ([data-bg] / [data-src]) load after the hero video starts playing,
+// in page order, three at a time, whether or not the visitor scrolls (so a slow connection gives the video its bandwidth first)
+let defEls=[];
+function loadOne(el,done){const u=el.dataset.bg||el.dataset.src,im=new Image();
+  im.onload=im.onerror=()=>{if(el.dataset.src){el.src=u;el.removeAttribute('data-src');}else{el.style.backgroundImage=`url('${u}')`;el.removeAttribute('data-bg');}if(done)done();};im.src=u;}
+function loadDeferred(){if(loadDeferred.done)return;loadDeferred.done=1;
+  document.documentElement.classList.add('late');   // the intro album cover (CSS) may load now
+  defEls=[...document.querySelectorAll('[data-bg],[data-src]')];
+  function next(){const el=defEls.shift();if(el)loadOne(el,next);}
   next();next();next();}
+// a pop-up opened before its pictures arrived: those pictures leave the queue and load right away
+function loadFirst(root){loadDeferred();const mine=defEls.filter(e=>root.contains(e));if(!mine.length)return;
+  defEls=defEls.filter(e=>!root.contains(e));mine.forEach(e=>loadOne(e));}
 const credit=i=>TRACKS[i][3]?cr(noBonus(TRACKS[i][2])):PAGE.soonCredit;
 const idx=k=>((k%N)+N)%N;
 const wrapD=d=>{d=idx(d);return d>N/2?d-N:d;};
@@ -65,7 +56,6 @@ function render(){const gap=cw*.74, far=cw*.46;
   const f=frontIdx();if(f!==shown)showFront(f);}
 function showFront(i){const first=shown<0;shown=i;
   // the room behind: cross-fade to this song's photo
-  // (preview: before the hero video starts, the photo waits in data-bg for loadDeferred)
   const nb=back[backOn^1];if(loadDeferred.done)nb.style.backgroundImage=`url('${photo(i)}')`;else nb.dataset.bg=photo(i);nb.classList.add('on');back[backOn].classList.remove('on');backOn^=1;
   const set=()=>{fBadge.innerHTML=badge(i);fCredit.innerHTML=credit(i);front.classList.remove('swap');};
   fcount.innerHTML=`<b>${TRACKS[i][0]}</b> / ${String(N).padStart(2,'0')}`;
@@ -97,7 +87,7 @@ let wAcc=0,wT;scene.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)<=Math.abs
 cards.forEach(c=>c.addEventListener('click',()=>{if(pyre.dataset.justDragged)return;const i=+c.dataset.i;
   if(c.classList.contains('is-front'))play(i);else goTo(i);}));
 let rsT;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{measure();render();},120);});
-measure();render();
+render();requestAnimationFrame(()=>setTimeout(()=>{measure();render();}));
 // first view: the cards fan out from the title track
 new IntersectionObserver((es,o)=>{if(!es[0].isIntersecting)return;o.disconnect();if(RM)return;
   const t0=performance.now(),D=1500;const f=now=>{const q=Math.min(1,(now-t0)/D);spread=1-Math.pow(1-q,4);render();if(q<1)requestAnimationFrame(f);};
@@ -187,7 +177,7 @@ addEventListener('keydown',e=>{
 // Nav turns solid after the video
 const nav=document.getElementById('nav');
 const navSolid=()=>nav.classList.toggle('solid',scrollY>innerHeight*0.85);
-addEventListener('scroll',navSolid,{passive:true}); navSolid();
+addEventListener('scroll',navSolid,{passive:true}); requestAnimationFrame(()=>setTimeout(navSolid));
 
 // Reveal on scroll
 const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}}),{rootMargin:'0px 0px -8% 0px'});
@@ -195,25 +185,26 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
 
 // Full-screen background live video (muted autoplay loop, tap to unmute)
 (function(){
-  const stage=document.getElementById('stage'), btn=document.getElementById('stage-sound'), VID=PAGE.hero||'jKdQVbeaqe4', START=PAGE.heroStart??140;
+  const stage=document.getElementById('stage'), btn=document.getElementById('stage-sound'), VID='jKdQVbeaqe4', START=140;
   // Data-saver on (Android Chrome / Samsung Internet): keep the still poster (the .stage background) and never load the background video
   const SAVE=!!(navigator.connection&&navigator.connection.saveData);
   if(SAVE)stage.classList.add('still');
+  // no video to wait for → photos after the page load; otherwise they start when it plays (or after 8 s)
+  if(SAVE)addEventListener('load',loadDeferred);else setTimeout(loadDeferred,8000);
   let player=null, ready=false, vid=null;
-  // not playing: paused, or never started (autoplay blocked: unstarted/cued)
-  const stopped=()=>{if(vid)return vid.paused;const s=player.getPlayerState();return s!==YT.PlayerState.PLAYING&&s!==YT.PlayerState.BUFFERING;};
-  // preview (holy-video): the hero plays the owner's vertical cut (self-hosted MP4) on every screen instead of YouTube;
-  // it covers the stage (fills the width when the screen is wider than the video). Same sound button, fade and pause rules.
-  // preview (holy-video): the video is in the page (id stage-vv); with Data Saver on it is dropped and the poster stays
+  // preview (holy-video): the hero plays the owner's vertical cut (self-hosted MP4, <video id="stage-vv"> in the page, so it starts
+  // downloading during parsing) instead of YouTube; same sound button, fade and pause rules. With Data Saver on it is dropped and the poster stays
   if(SAVE){const v=document.getElementById('stage-vv');if(v){v.pause();v.querySelectorAll('source').forEach(s=>s.remove());v.removeAttribute('src');v.load();v.remove();}}
   if(!SAVE&&(vid=document.getElementById('stage-vv'))){
     const on=()=>!vid.paused&&vid.readyState>2;   // already playing before this file arrived?
-    vid.addEventListener('playing',()=>stage.classList.add('playing'));if(on())stage.classList.add('playing');
     player={mute(){vid.muted=true;},unMute(){vid.muted=false;},setVolume(v){vid.volume=v/100;},playVideo(){const p=vid.play();if(p)p.catch(()=>{});},pauseVideo(){vid.pause();}};
     ready=true;player.playVideo();
-    // the photos below wait for the hero video: they start once it plays (or after 10 s if it never does)
-    if(on())loadDeferred();else vid.addEventListener('playing',loadDeferred,{once:true});setTimeout(loadDeferred,10000);
-  }else addEventListener('load',loadDeferred);
+    // the photos below start once the video plays (8 s fallback above)
+    const go=()=>{stage.classList.add('playing');loadDeferred();};
+    if(on())go();else vid.addEventListener('playing',go);
+  }
+  // not playing: paused, or never started (autoplay blocked: unstarted/cued)
+  const stopped=()=>{if(vid)return vid.paused;const s=player.getPlayerState();return s!==YT.PlayerState.PLAYING&&s!==YT.PlayerState.BUFFERING;};
   window.onYouTubeIframeAPIReady=function(){
     if(vid||SAVE)return;
     player=new YT.Player('stage-player',{videoId:VID,host:'https://www.youtube-nocookie.com',
@@ -221,11 +212,15 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
         FINE?{vq:'hd1080'}:{}),  // PC: ask for 1080p; phones/tablets: YouTube picks automatically
       events:{
         onReady:e=>{ready=true;e.target.mute();e.target.getIframe().tabIndex=-1;},  // autoplay=1 starts it; extra playVideo() calls make YouTube flash its play/pause icon; tabIndex: decorative (aria-hidden), kept out of the Tab order
-        onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING)stage.classList.add('playing');
+        onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){stage.classList.add('playing');loadDeferred();}
                           if(e.data===YT.PlayerState.ENDED){holdUntil=Date.now()+5000;wake();e.target.seekTo(START,true);e.target.playVideo();}}
       }});
   };
-  if(!vid){const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
+  // the YouTube player (~1.2 MB) starts loading right after the first screen has actually painted
+  // (first-contentful-paint), so it is never part of what the first screen waits for; 4 s fallback where paint timing is missing
+  function loadYT(){if(loadYT.done||SAVE||vid)return;loadYT.done=1;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
+  try{const po=new PerformanceObserver(l=>{if(l.getEntries().some(e=>e.name==='first-contentful-paint')){po.disconnect();setTimeout(loadYT,0);}});po.observe({type:'paint',buffered:true});}catch(_){}
+  setTimeout(loadYT,4000);
   btn.addEventListener('click',()=>{
     if(!ready)return;
     const unmute=!stage.classList.contains('unmuted');
@@ -258,7 +253,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
 // Listen popup
 (function(){const d=document.getElementById('lsn'),o=document.getElementById('lsnOpen'),bx=d.querySelector('.lsn__box');
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;let t=0;
-function open(){clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
+function open(){loadFirst(d);clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
 function close(){if(!d.classList.contains('on')||d.classList.contains('out'))return;d.classList.remove('in');d.classList.add('out');o.focus({preventScroll:true});t=setTimeout(()=>{d.classList.remove('on','out');d.setAttribute('aria-hidden','true');},RM()?0:300);}
 o.addEventListener('click',open);d.addEventListener('click',e=>{if(!e.target.closest('.lsn__list a'))close();});
 // Esc closes; Tab stays inside the open popup (aria-modal)
