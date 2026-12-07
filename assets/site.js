@@ -119,7 +119,7 @@ function play(i){touched();const t=TRACKS[i];if(!t||!t[3])return;if(window.pause
     playerVars:Object.assign({autoplay:1,rel:0,playsinline:1,modestbranding:1},window.__MUTE_CARDS?{mute:1}:{}),events:{onReady:e=>e.target.playVideo(),onStateChange:onInlState}});
     name();goLive();};  // the YouTube player shows right away, even while it is still loading
   // until the YouTube API has loaded, wait for it (a new song or closing the window cancels the wait)
-  clearInterval(ytWait);if(window.YT&&YT.Player)mk();else ytWait=setInterval(()=>{if(window.YT&&YT.Player){clearInterval(ytWait);mk();}},100);}
+  clearInterval(ytWait);if(window.YT&&YT.Player)mk();else{window.loadYT&&loadYT(true);ytWait=setInterval(()=>{if(window.YT&&YT.Player){clearInterval(ytWait);mk();}},100);}}
 // the card's photo lifts out and grows to the player's place (open), or shrinks back onto the card (close)
 let growT=0;
 function grow(cardEl,i,open){clearTimeout(growT);
@@ -218,7 +218,8 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
   };
   // the YouTube player (~1.2 MB) starts loading right after the first screen has actually painted
   // (first-contentful-paint), so it is never part of what the first screen waits for; 4 s fallback where paint timing is missing
-  function loadYT(){if(loadYT.done||SAVE||vid)return;loadYT.done=1;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
+  // EN (hero video in the page) and Data Saver: no hero player, so the API loads only when a track video is opened (play() asks)
+  window.loadYT=function loadYT(need){if(loadYT.done||(!need&&(SAVE||vid)))return;loadYT.done=1;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
   try{const po=new PerformanceObserver(l=>{if(l.getEntries().some(e=>e.name==='first-contentful-paint')){po.disconnect();setTimeout(loadYT,0);}});po.observe({type:'paint',buffered:true});}catch(_){}
   setTimeout(loadYT,4000);
   btn.addEventListener('click',()=>{
