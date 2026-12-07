@@ -12,7 +12,7 @@ const TITLE=7; // 모닥불
 const N=TRACKS.length;
 const badge=i=>i===TITLE?'<span class="badge">TITLE</span>':isBonus(TRACKS[i][2])?'<span class="badge badge--bonus">BONUS</span>':'';
 const PLAYSVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>';
-const photo=i=>`${PAGE.base}assets/cards/${TRACKS[i][0]}.jpg`;
+const photo=i=>`${PAGE.base}assets/cards/${TRACKS[i][0]}.${PAGE.photo||'jpg'}`;   // EN: WebP copies (PAGE.photo), KO: JPEG
 // photos below the hero ([data-bg] / [data-src]) load after the hero video starts playing,
 // in page order, three at a time, whether or not the visitor scrolls (so a slow connection gives the video its bandwidth first)
 let defEls=[];
@@ -191,11 +191,22 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
   if(SAVE)stage.classList.add('still');
   // no video to wait for → photos after the page load; otherwise they start when it plays (or after 8 s)
   if(SAVE)addEventListener('load',loadDeferred);else setTimeout(loadDeferred,8000);
-  let player=null, ready=false;
+  let player=null, ready=false, vid=null;
+  // EN: the hero plays the owner's vertical cut of Holy (self-hosted MP4, <video id="stage-vv"> in the page, so it starts
+  // downloading during parsing) instead of YouTube (KO has no #stage-vv and keeps the YouTube player); same sound button, fade and pause rules. With Data Saver on it is dropped and the poster stays
+  if(SAVE){const v=document.getElementById('stage-vv');if(v){v.pause();v.querySelectorAll('source').forEach(s=>s.remove());v.removeAttribute('src');v.load();v.remove();}}
+  if(!SAVE&&(vid=document.getElementById('stage-vv'))){
+    const on=()=>!vid.paused&&vid.readyState>2;   // already playing before this file arrived?
+    player={mute(){vid.muted=true;},unMute(){vid.muted=false;},setVolume(v){vid.volume=v/100;},playVideo(){const p=vid.play();if(p)p.catch(()=>{});},pauseVideo(){vid.pause();}};
+    ready=true;player.playVideo();
+    // the photos below start once the video plays (8 s fallback above)
+    const go=()=>{stage.classList.add('playing');loadDeferred();};
+    if(on())go();else vid.addEventListener('playing',go);
+  }
   // not playing: paused, or never started (autoplay blocked: unstarted/cued)
-  const stopped=()=>{const s=player.getPlayerState();return s!==YT.PlayerState.PLAYING&&s!==YT.PlayerState.BUFFERING;};
+  const stopped=()=>{if(vid)return vid.paused;const s=player.getPlayerState();return s!==YT.PlayerState.PLAYING&&s!==YT.PlayerState.BUFFERING;};
   window.onYouTubeIframeAPIReady=function(){
-    if(SAVE)return;
+    if(vid||SAVE)return;
     player=new YT.Player('stage-player',{videoId:VID,host:'https://www.youtube-nocookie.com',
       playerVars:Object.assign({autoplay:1,mute:1,controls:0,start:START,playsinline:1,rel:0,modestbranding:1,disablekb:1,iv_load_policy:3,fs:0},
         FINE?{vq:'hd1080'}:{}),  // PC: ask for 1080p; phones/tablets: YouTube picks automatically
@@ -207,7 +218,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
   };
   // the YouTube player (~1.2 MB) starts loading right after the first screen has actually painted
   // (first-contentful-paint), so it is never part of what the first screen waits for; 4 s fallback where paint timing is missing
-  function loadYT(){if(loadYT.done||SAVE)return;loadYT.done=1;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
+  function loadYT(){if(loadYT.done||SAVE||vid)return;loadYT.done=1;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
   try{const po=new PerformanceObserver(l=>{if(l.getEntries().some(e=>e.name==='first-contentful-paint')){po.disconnect();setTimeout(loadYT,0);}});po.observe({type:'paint',buffered:true});}catch(_){}
   setTimeout(loadYT,4000);
   btn.addEventListener('click',()=>{
@@ -224,7 +235,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
   // While a track video plays, the background video is paused (its sound setting is left as it was);
   // when the track video is closed, the background picks up again from where it stopped.
   let pausedForCard=false;
-  window.pauseStage=()=>{if(!ready||pausedForCard)return;try{if(player.getPlayerState()!==YT.PlayerState.PAUSED){player.pauseVideo();pausedForCard=true;}}catch(_){}};
+  window.pauseStage=()=>{if(!ready||pausedForCard)return;try{if(vid?!vid.paused:player.getPlayerState()!==YT.PlayerState.PAUSED){player.pauseVideo();pausedForCard=true;}}catch(_){}};
   window.resumeStage=()=>{if(!pausedForCard)return;pausedForCard=false;try{player.playVideo();}catch(_){}};
   // Scroll-linked fade: music keeps playing while scrolling, getting quieter (as if from a distance)
   let lastVol=-1;
