@@ -13,6 +13,19 @@ const N=TRACKS.length;
 const badge=i=>i===TITLE?'<span class="badge">TITLE</span>':isBonus(TRACKS[i][2])?'<span class="badge badge--bonus">BONUS</span>':'';
 const PLAYSVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>';
 const photo=i=>`${PAGE.base}assets/cards/${TRACKS[i][0]}.jpg`;
+// photos below the hero ([data-bg] / [data-src]) load after the hero video starts playing,
+// in page order, three at a time, whether or not the visitor scrolls (so a slow connection gives the video its bandwidth first)
+let defEls=[];
+function loadOne(el,done){const u=el.dataset.bg||el.dataset.src,im=new Image();
+  im.onload=im.onerror=()=>{if(el.dataset.src){el.src=u;el.removeAttribute('data-src');}else{el.style.backgroundImage=`url('${u}')`;el.removeAttribute('data-bg');}if(done)done();};im.src=u;}
+function loadDeferred(){if(loadDeferred.done)return;loadDeferred.done=1;
+  document.documentElement.classList.add('late');   // the intro album cover (CSS) may load now
+  defEls=[...document.querySelectorAll('[data-bg],[data-src]')];
+  function next(){const el=defEls.shift();if(el)loadOne(el,next);}
+  next();next();next();}
+// a pop-up opened before its pictures arrived: those pictures leave the queue and load right away
+function loadFirst(root){loadDeferred();const mine=defEls.filter(e=>root.contains(e));if(!mine.length)return;
+  defEls=defEls.filter(e=>!root.contains(e));mine.forEach(e=>loadOne(e));}
 const credit=i=>TRACKS[i][3]?cr(noBonus(TRACKS[i][2])):PAGE.soonCredit;
 const idx=k=>((k%N)+N)%N;
 const wrapD=d=>{d=idx(d);return d>N/2?d-N:d;};
@@ -22,7 +35,7 @@ const wrapD=d=>{d=idx(d);return d>N/2?d-N:d;};
    ===================================================================================== */
 const pyre=document.getElementById('flow'), scene=document.getElementById('scene'), ringEl=document.getElementById('ring');
 ringEl.innerHTML=TRACKS.map((t,i)=>`<button class="card${t[3]?'':' soon'}" type="button" data-i="${i}" tabindex="-1" aria-label="${t[0]} ${t[1]}${t[3]?'':' ('+PAGE.soon+')'}">
-  <span class="card__f" style="background-image:url('${photo(i)}')"></span><span class="card__n">${t[0]}</span><span class="card__t"><span class="card__badge">${badge(i)}</span><span class="card__name">${tl(t[1])}</span></span></button>`).join('');
+  <span class="card__f" data-bg="${photo(i)}"></span><span class="card__n">${t[0]}</span><span class="card__t"><span class="card__badge">${badge(i)}</span><span class="card__name">${tl(t[1])}</span></span></button>`).join('');
 const cards=[...ringEl.children];
 const fCredit=document.getElementById('frontCredit'), fBadge=document.getElementById('frontBadge'), fcount=document.getElementById('flowCount'), front=document.getElementById('front');
 const back=[...document.getElementById('tback').children];let backOn=0;
@@ -43,7 +56,7 @@ function render(){const gap=cw*.74, far=cw*.46;
   const f=frontIdx();if(f!==shown)showFront(f);}
 function showFront(i){const first=shown<0;shown=i;
   // the room behind: cross-fade to this song's photo
-  const nb=back[backOn^1];nb.style.backgroundImage=`url('${photo(i)}')`;nb.classList.add('on');back[backOn].classList.remove('on');backOn^=1;
+  const nb=back[backOn^1];if(loadDeferred.done)nb.style.backgroundImage=`url('${photo(i)}')`;else nb.dataset.bg=photo(i);nb.classList.add('on');back[backOn].classList.remove('on');backOn^=1;
   const set=()=>{fBadge.innerHTML=badge(i);fCredit.innerHTML=credit(i);front.classList.remove('swap');};
   fcount.innerHTML=`<b>${TRACKS[i][0]}</b> / ${String(N).padStart(2,'0')}`;
   if(first||RM){set();return;}front.classList.add('swap');clearTimeout(showFront.t);showFront.t=setTimeout(set,180);}
@@ -74,7 +87,7 @@ let wAcc=0,wT;scene.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)<=Math.abs
 cards.forEach(c=>c.addEventListener('click',()=>{if(pyre.dataset.justDragged)return;const i=+c.dataset.i;
   if(c.classList.contains('is-front'))play(i);else goTo(i);}));
 let rsT;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{measure();render();},120);});
-measure();render();
+render();requestAnimationFrame(()=>setTimeout(()=>{measure();render();}));
 // first view: the cards fan out from the title track
 new IntersectionObserver((es,o)=>{if(!es[0].isIntersecting)return;o.disconnect();if(RM)return;
   const t0=performance.now(),D=1500;const f=now=>{const q=Math.min(1,(now-t0)/D);spread=1-Math.pow(1-q,4);render();if(q<1)requestAnimationFrame(f);};
@@ -164,7 +177,7 @@ addEventListener('keydown',e=>{
 // Nav turns solid after the video
 const nav=document.getElementById('nav');
 const navSolid=()=>nav.classList.toggle('solid',scrollY>innerHeight*0.85);
-addEventListener('scroll',navSolid,{passive:true}); navSolid();
+addEventListener('scroll',navSolid,{passive:true}); requestAnimationFrame(()=>setTimeout(navSolid));
 
 // Reveal on scroll
 const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}}),{rootMargin:'0px 0px -8% 0px'});
@@ -176,6 +189,8 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
   // Data-saver on (Android Chrome / Samsung Internet): keep the still poster (the .stage background) and never load the background video
   const SAVE=!!(navigator.connection&&navigator.connection.saveData);
   if(SAVE)stage.classList.add('still');
+  // no video to wait for → photos after the page load; otherwise they start when it plays (or after 8 s)
+  if(SAVE)addEventListener('load',loadDeferred);else setTimeout(loadDeferred,8000);
   let player=null, ready=false;
   // not playing: paused, or never started (autoplay blocked: unstarted/cued)
   const stopped=()=>{const s=player.getPlayerState();return s!==YT.PlayerState.PLAYING&&s!==YT.PlayerState.BUFFERING;};
@@ -186,11 +201,15 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
         FINE?{vq:'hd1080'}:{}),  // PC: ask for 1080p; phones/tablets: YouTube picks automatically
       events:{
         onReady:e=>{ready=true;e.target.mute();e.target.getIframe().tabIndex=-1;},  // autoplay=1 starts it; extra playVideo() calls make YouTube flash its play/pause icon; tabIndex: decorative (aria-hidden), kept out of the Tab order
-        onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING)stage.classList.add('playing');
+        onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){stage.classList.add('playing');loadDeferred();}
                           if(e.data===YT.PlayerState.ENDED){holdUntil=Date.now()+5000;wake();e.target.seekTo(START,true);e.target.playVideo();}}
       }});
   };
-  const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);
+  // the YouTube player (~1.2 MB) starts loading right after the first screen has actually painted
+  // (first-contentful-paint), so it is never part of what the first screen waits for; 4 s fallback where paint timing is missing
+  function loadYT(){if(loadYT.done||SAVE)return;loadYT.done=1;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);}
+  try{const po=new PerformanceObserver(l=>{if(l.getEntries().some(e=>e.name==='first-contentful-paint')){po.disconnect();setTimeout(loadYT,0);}});po.observe({type:'paint',buffered:true});}catch(_){}
+  setTimeout(loadYT,4000);
   btn.addEventListener('click',()=>{
     if(!ready)return;
     const unmute=!stage.classList.contains('unmuted');
@@ -223,7 +242,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
 // Listen popup
 (function(){const d=document.getElementById('lsn'),o=document.getElementById('lsnOpen'),bx=d.querySelector('.lsn__box');
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;let t=0;
-function open(){clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
+function open(){loadFirst(d);clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
 function close(){if(!d.classList.contains('on')||d.classList.contains('out'))return;d.classList.remove('in');d.classList.add('out');o.focus({preventScroll:true});t=setTimeout(()=>{d.classList.remove('on','out');d.setAttribute('aria-hidden','true');},RM()?0:300);}
 o.addEventListener('click',open);d.addEventListener('click',e=>{if(!e.target.closest('.lsn__list a'))close();});
 // Esc closes; Tab stays inside the open popup (aria-modal)
