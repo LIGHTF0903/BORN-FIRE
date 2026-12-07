@@ -172,7 +172,7 @@ addEventListener('keydown',e=>{
 // Nav turns solid after the video
 const nav=document.getElementById('nav');
 const navSolid=()=>nav.classList.toggle('solid',scrollY>innerHeight*0.85);
-addEventListener('scroll',navSolid,{passive:true}); navSolid();
+addEventListener('scroll',navSolid,{passive:true}); requestAnimationFrame(()=>setTimeout(navSolid));
 
 // Reveal on scroll
 const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}}),{rootMargin:'0px 0px -8% 0px'});
