@@ -60,7 +60,13 @@ function showFront(i){const first=shown<0;shown=i;
   const set=()=>{fBadge.innerHTML=badge(i);fCredit.innerHTML=credit(i);front.classList.remove('swap');};
   fcount.innerHTML=`<b>${TRACKS[i][0]}</b> / ${String(N).padStart(2,'0')}`;
   if(first||RM){set();return;}front.classList.add('swap');clearTimeout(showFront.t);showFront.t=setTimeout(set,180);}
-function tick(){pos+=(target-pos)*.12;if(Math.abs(target-pos)<.002&&!drag){pos=target;render();raf=0;return;}render();raf=requestAnimationFrame(tick);}
+// the cards move like a critically damped spring, measured in real time (not per frame), so they start
+// gently, settle gently (about half a second per move) and keep their speed when a new move comes in mid-way; same on 60/120/144 Hz screens
+const SPRING=9;let vel=0,lastT=0;
+function tick(now){const dt=Math.min(.064,lastT?(now-lastT)/1000:1/60);lastT=now;
+  if(!drag){const x=pos-target,e=Math.exp(-SPRING*dt),k=(vel+SPRING*x)*dt;pos=target+(x+k)*e;vel=(vel-SPRING*k)*e;
+    if(Math.abs(pos-target)<.001&&Math.abs(vel)<.01){pos=target;vel=0;lastT=0;render();raf=0;return;}}
+  render();raf=requestAnimationFrame(tick);}
 const kick=()=>{if(!raf)raf=requestAnimationFrame(tick);};
 function goTo(i){touched();target=target+wrapD(i-Math.round(target));kick();}
 const step=d=>{touched();target=Math.round(target)+d;kick();};
@@ -72,14 +78,17 @@ pyre.addEventListener('keydown',e=>{if(th.classList.contains('on'))return;
   if(e.key==='ArrowRight'){e.preventDefault();step(1);}else if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}
   else if(e.key==='Enter'&&(e.target===pyre)){play(frontIdx());}});
 // drag / swipe: one card's spacing of movement moves one place; a flick carries on
-scene.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,p:pos,moved:false,id:e.pointerId,lx:e.clientX,lt:performance.now(),v:0};});
+scene.addEventListener('pointerdown',e=>{if(e.button!==0)return;vel=0;drag={x:e.clientX,y:e.clientY,p:pos,moved:false,id:e.pointerId,lx:e.clientX,lt:performance.now(),v:0};});
 addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;
   if(!drag.moved){if(Math.abs(dx)<6)return;if(Math.abs(e.clientY-drag.y)>Math.abs(dx)){drag=null;return;}drag.moved=true;touched();scene.classList.add('dragging');try{scene.setPointerCapture(drag.id);}catch(_){}}
   const now=performance.now();drag.v=(e.clientX-drag.lx)/Math.max(1,now-drag.lt);drag.lx=e.clientX;drag.lt=now;
   pos=target=drag.p-dx/(cw*.74);render();});
 function endDrag(cancel){if(!drag)return;const d=drag;drag=null;scene.classList.remove('dragging');if(!d.moved)return;
   pyre.dataset.justDragged='1';setTimeout(()=>delete pyre.dataset.justDragged,50);
-  if(cancel){target=d.p;}else{const fl=Math.max(-3,Math.min(3,-d.v*1.4));target=Math.round(pos+fl);}kick();}
+  if(cancel){target=d.p;}else{const fl=Math.max(-3,Math.min(3,-d.v*1.4));target=Math.round(pos+fl);
+    // the cards leave the finger at the finger's speed (capped so they never overshoot the card they stop on)
+    const x=pos-target,v=-d.v*1000/(cw*.74);vel=v*x<0?Math.sign(v)*Math.min(Math.abs(v),SPRING*Math.abs(x)):0;}
+  kick();}
 addEventListener('pointerup',()=>endDrag(false));addEventListener('pointercancel',()=>endDrag(true));
 addEventListener('blur',()=>endDrag(true));
 let wAcc=0,wT;scene.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();wAcc+=e.deltaX;clearTimeout(wT);
