@@ -15,12 +15,17 @@ const PLAYSVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><
 const photo=i=>`${PAGE.base}assets/cards/${TRACKS[i][0]}.jpg`;
 // preview (perf): photos below the hero ([data-bg] / [data-src]) load after the hero video starts playing,
 // in page order, three at a time, whether or not the visitor scrolls (so a slow connection gives the video its bandwidth first)
+let defEls=[];
+function loadOne(el,done){const u=el.dataset.bg||el.dataset.src,im=new Image();
+  im.onload=im.onerror=()=>{if(el.dataset.src){el.src=u;el.removeAttribute('data-src');}else{el.style.backgroundImage=`url('${u}')`;el.removeAttribute('data-bg');}if(done)done();};im.src=u;}
 function loadDeferred(){if(loadDeferred.done)return;loadDeferred.done=1;
   document.documentElement.classList.add('late');   // the intro album cover (CSS) may load now
-  const els=[...document.querySelectorAll('[data-bg],[data-src]')];
-  function next(){const el=els.shift();if(!el)return;const u=el.dataset.bg||el.dataset.src,im=new Image();
-    im.onload=im.onerror=()=>{if(el.dataset.src){el.src=u;el.removeAttribute('data-src');}else{el.style.backgroundImage=`url('${u}')`;el.removeAttribute('data-bg');}next();};im.src=u;}
+  defEls=[...document.querySelectorAll('[data-bg],[data-src]')];
+  function next(){const el=defEls.shift();if(el)loadOne(el,next);}
   next();next();next();}
+// a pop-up opened before its pictures arrived: those pictures leave the queue and load right away
+function loadFirst(root){loadDeferred();const mine=defEls.filter(e=>root.contains(e));if(!mine.length)return;
+  defEls=defEls.filter(e=>!root.contains(e));mine.forEach(e=>loadOne(e));}
 const credit=i=>TRACKS[i][3]?cr(noBonus(TRACKS[i][2])):PAGE.soonCredit;
 const idx=k=>((k%N)+N)%N;
 const wrapD=d=>{d=idx(d);return d>N/2?d-N:d;};
@@ -237,7 +242,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
 // Listen popup
 (function(){const d=document.getElementById('lsn'),o=document.getElementById('lsnOpen'),bx=d.querySelector('.lsn__box');
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;let t=0;
-function open(){clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
+function open(){loadFirst(d);clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
 function close(){if(!d.classList.contains('on')||d.classList.contains('out'))return;d.classList.remove('in');d.classList.add('out');o.focus({preventScroll:true});t=setTimeout(()=>{d.classList.remove('on','out');d.setAttribute('aria-hidden','true');},RM()?0:300);}
 o.addEventListener('click',open);d.addEventListener('click',e=>{if(!e.target.closest('.lsn__list a'))close();});
 // Esc closes; Tab stays inside the open popup (aria-modal)
