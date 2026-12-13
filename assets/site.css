@@ -279,7 +279,7 @@ html.th-open{overflow:hidden}
 .pcbr{display:none}@media (min-width:860px){.pcbr{display:inline}}
 
 /* ---------- E. CREDITS ---------- */
-/* no separate band or lines; centred like the tracklist, a lone last credit spans both columns */
+/* no separate band or lines; centred like the tracklist (the odd last credit stays in the left column) */
 .credits{position:relative;isolation:isolate;text-align:center;padding-bottom:clamp(40px,6vw,72px)}
 .credits::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60% 55% at 50% 45%,rgba(255,110,40,.07),rgba(255,110,40,0) 70%)}
 .credits h2{margin:0 0 28px;font-size:clamp(32px,5vw,52px)}
@@ -287,7 +287,7 @@ html.th-open{overflow:hidden}
 .cgrid div{padding:14px 0}
 .cgrid dt{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);font-weight:700}
 .cgrid dd{margin:4px 0 0;font-size:17px;font-weight:600}
-@media (min-width:760px){.cgrid{grid-template-columns:1fr 1fr;column-gap:64px}.cgrid div:last-child:nth-child(odd){grid-column:1/-1}}
+@media (min-width:760px){.cgrid{grid-template-columns:1fr 1fr;column-gap:64px}}
 
 /* ---------- OUTRO ---------- */
 .outro{text-align:center;position:relative;overflow:hidden}
