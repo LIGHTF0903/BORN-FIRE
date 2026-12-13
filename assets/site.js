@@ -13,19 +13,13 @@ const N=TRACKS.length;
 const badge=i=>i===TITLE?'<span class="badge">TITLE</span>':isBonus(TRACKS[i][2])?'<span class="badge badge--bonus">BONUS</span>':'';
 const PLAYSVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>';
 const photo=i=>`${PAGE.base}assets/cards/${TRACKS[i][0]}.${PAGE.photo||'jpg'}`;   // EN: WebP copies (PAGE.photo), KO: JPEG
-// photos below the hero ([data-bg] / [data-src]) load after the hero video starts playing,
-// in page order, three at a time, whether or not the visitor scrolls (so a slow connection gives the video its bandwidth first)
-let defEls=[];
-function loadOne(el,done){const u=el.dataset.bg||el.dataset.src,im=new Image();
-  im.onload=im.onerror=()=>{if(el.dataset.src){el.src=u;el.removeAttribute('data-src');}else{el.style.backgroundImage=`url('${u}')`;el.removeAttribute('data-bg');}if(done)done();};im.src=u;}
+// photos below the hero ([data-bg] / [data-src]) all start loading together as soon as the page is parsed
+// (2026-12-13: they used to wait for the hero video to play, up to 8 s on KO, and came 3 at a time; the video start time didn't change)
+function loadOne(el){const u=el.dataset.bg||el.dataset.src,im=new Image();
+  im.onload=im.onerror=()=>{if(el.dataset.src){el.src=u;el.removeAttribute('data-src');}else{el.style.backgroundImage=`url('${u}')`;el.removeAttribute('data-bg');}};im.src=u;}
 function loadDeferred(){if(loadDeferred.done)return;loadDeferred.done=1;
-  document.documentElement.classList.add('late');   // the intro album cover (CSS) may load now
-  defEls=[...document.querySelectorAll('[data-bg],[data-src]')];
-  function next(){const el=defEls.shift();if(el)loadOne(el,next);}
-  next();next();next();}
-// a pop-up opened before its pictures arrived: those pictures leave the queue and load right away
-function loadFirst(root){loadDeferred();const mine=defEls.filter(e=>root.contains(e));if(!mine.length)return;
-  defEls=defEls.filter(e=>!root.contains(e));mine.forEach(e=>loadOne(e));}
+  document.querySelectorAll('[data-bg],[data-src]').forEach(el=>loadOne(el));}
+addEventListener('DOMContentLoaded',loadDeferred);
 const credit=i=>TRACKS[i][3]?cr(noBonus(TRACKS[i][2])):PAGE.soonCredit;
 const idx=k=>((k%N)+N)%N;
 const wrapD=d=>{d=idx(d);return d>N/2?d-N:d;};
@@ -198,8 +192,6 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
   // Data-saver on (Android Chrome / Samsung Internet): keep the still poster (the .stage background) and never load the background video
   const SAVE=!!(navigator.connection&&navigator.connection.saveData);
   if(SAVE)stage.classList.add('still');
-  // no video to wait for → photos after the page load; otherwise they start when it plays (or after 8 s)
-  if(SAVE)addEventListener('load',loadDeferred);else setTimeout(loadDeferred,8000);
   let player=null, ready=false, vid=null;
   // EN: the hero plays the owner's vertical cut of Holy (self-hosted MP4, <video id="stage-vv"> in the page, so it starts
   // downloading during parsing) instead of YouTube (KO has no #stage-vv and keeps the YouTube player); same sound button, fade and pause rules. With Data Saver on it is dropped and the poster stays
@@ -208,8 +200,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
     const on=()=>!vid.paused&&vid.readyState>2;   // already playing before this file arrived?
     player={mute(){vid.muted=true;},unMute(){vid.muted=false;},setVolume(v){vid.volume=v/100;},playVideo(){const p=vid.play();if(p)p.catch(()=>{});},pauseVideo(){vid.pause();}};
     ready=true;player.playVideo();
-    // the photos below start once the video plays (8 s fallback above)
-    const go=()=>{stage.classList.add('playing');loadDeferred();};
+    const go=()=>stage.classList.add('playing');
     if(on())go();else vid.addEventListener('playing',go);
   }
   // not playing: paused, or never started (autoplay blocked: unstarted/cued)
@@ -221,7 +212,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
         FINE?{vq:'hd1080'}:{}),  // PC: ask for 1080p; phones/tablets: YouTube picks automatically
       events:{
         onReady:e=>{ready=true;e.target.mute();e.target.getIframe().tabIndex=-1;},  // autoplay=1 starts it; extra playVideo() calls make YouTube flash its play/pause icon; tabIndex: decorative (aria-hidden), kept out of the Tab order
-        onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){stage.classList.add('playing');loadDeferred();}
+        onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING)stage.classList.add('playing');
                           if(e.data===YT.PlayerState.ENDED){holdUntil=Date.now()+5000;wake();e.target.seekTo(START,true);e.target.playVideo();}}
       }});
   };
@@ -263,7 +254,7 @@ document.querySelectorAll('.rv').forEach(el=>io.observe(el));
 // Listen popup
 (function(){const d=document.getElementById('lsn'),o=document.getElementById('lsnOpen'),bx=d.querySelector('.lsn__box');
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;let t=0;
-function open(){loadFirst(d);clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
+function open(){loadDeferred();clearTimeout(t);d.classList.remove('out');d.classList.add('on');d.removeAttribute('aria-hidden');requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));bx.focus({preventScroll:true});}
 function close(){if(!d.classList.contains('on')||d.classList.contains('out'))return;d.classList.remove('in');d.classList.add('out');o.focus({preventScroll:true});t=setTimeout(()=>{d.classList.remove('on','out');d.setAttribute('aria-hidden','true');},RM()?0:300);}
 o.addEventListener('click',open);d.addEventListener('click',e=>{if(!e.target.closest('.lsn__list a'))close();});
 // Esc closes; Tab stays inside the open popup (aria-modal)
