@@ -481,7 +481,24 @@ footer a{color:var(--muted);text-decoration:none} footer a:hover{color:var(--fg)
 section[tabindex="-1"]:focus,header[tabindex="-1"]:focus{outline:none}
 
 </style>
-<style id="creditsgap-preview">/* preview: more space under the credits; on PC the credits fill one screen below the nav with the list centred, so the CREDITS link (and scrolling there) puts them in the middle */.credits{padding-bottom:clamp(72px,11vw,128px)}@media (orientation:landscape) and (max-height:500px){.credits{padding-bottom:7svh}}@media (min-width:601px) and (min-height:501px){.credits{box-sizing:border-box;min-height:calc(100svh - 64px);display:flex;flex-direction:column;justify-content:center;padding-top:40px;padding-bottom:40px}}</style>
+<style id="snap-preview">/* preview: sections settle where the links land */
+.credits{padding-bottom:clamp(72px,11vw,128px)}
+@media (orientation:landscape) and (max-height:500px){.credits{padding-bottom:7svh}}
+@media (min-width:601px) and (min-height:501px){
+  html{scroll-snap-type:y proximity}
+  #credits{scroll-snap-align:start}
+  /* the tracks section is taller than the screen (the YouTube/Instagram row follows), so snap its one-screen list;
+     8px = the link's landing offset (#tracks scroll-margin-top is 8px minus the section's top padding) */
+  #tracks .pyre{scroll-snap-align:start;scroll-margin-top:8px}
+  /* overflow:hidden made #tracks its own scroll container, which hides .pyre from the page's snapping; clip looks the same */
+  #tracks{overflow:clip}
+  .credits{box-sizing:border-box;min-height:calc(100svh - 64px);display:flex;flex-direction:column;justify-content:center;padding-top:40px;padding-bottom:40px}
+}
+@media (min-width:860px) and (min-height:640px){
+  #about{scroll-snap-align:start}
+  .about{box-sizing:border-box;min-height:calc(100svh - 64px);display:flex;flex-direction:column;justify-content:center;padding-top:40px;padding-bottom:40px}
+}
+</style>
 </head>
 <body>
 
