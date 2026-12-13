@@ -482,23 +482,18 @@ section[tabindex="-1"]:focus,header[tabindex="-1"]:focus{outline:none}
 
 </style>
 <style>/* EN hero: the owner's vertical cut of Holy plays on every screen and covers the stage (fills the width on wide screens) */.stage{background:#000 url(../../../assets/hero/holy.jpg) center/cover no-repeat!important}.stage__vv{top:0;left:0;width:100%;height:100%;transform:none;object-fit:cover}</style>
-<style id="snap-preview">/* preview: sections settle where the links land */
+<style id="snap-preview">/* preview: blocks settle where the links land */
 .credits{padding-bottom:clamp(72px,11vw,128px)}
 @media (orientation:landscape) and (max-height:500px){.credits{padding-bottom:7svh}}
 @media (min-width:601px) and (min-height:501px){
   html{scroll-snap-type:y proximity}
-  #credits{scroll-snap-align:start}
-  /* the tracks section is taller than the screen (the YouTube/Instagram row follows), so snap its one-screen list;
-     8px = the link's landing offset (#tracks scroll-margin-top is 8px minus the section's top padding) */
-  #tracks .pyre{scroll-snap-align:start;scroll-margin-top:8px}
   /* overflow:hidden made #tracks its own scroll container, which hides .pyre from the page's snapping; clip looks the same */
   #tracks{overflow:clip}
-  .credits{box-sizing:border-box;min-height:calc(100svh - 64px);display:flex;flex-direction:column;justify-content:center;padding-top:40px;padding-bottom:40px}
+  /* 8px = the link's landing offset (#tracks scroll-margin-top is 8px minus the section's top padding) */
+  #tracks .pyre{scroll-snap-align:start;scroll-margin-top:8px}
+  #tracks .more,#credits .wrap{scroll-snap-align:center}
 }
-@media (min-width:860px) and (min-height:640px){
-  #about{scroll-snap-align:start}
-  .about{box-sizing:border-box;min-height:calc(100svh - 64px);display:flex;flex-direction:column;justify-content:center;padding-top:40px;padding-bottom:40px}
-}
+@media (min-width:860px) and (min-height:640px){.about__grid{scroll-snap-align:center}}
 </style>
 </head>
 <body>
@@ -657,6 +652,10 @@ const PAGE={"base": "../../../", "photo": "webp", "soon": "video coming soon", "
 </script>
 <div class="lsn" id="lsn" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lsnH"><div class="lsn__bg" data-bg="../../../assets/listen/cover-bg.jpg"></div><div class="lsn__box" tabindex="-1"><img class="lsn__cover" data-src="../../../assets/listen/cover.jpg" alt="BORN FIRE album cover" width="180" height="180" decoding="async"><p class="lsn__h" id="lsnH">BORN FIRE</p><p class="lsn__s">Calling Choir · 1st Live Album</p><ul class="lsn__list"><li><a href="https://open.spotify.com/album/0cTEyc6zbd7491sONgo6AF" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/spotify.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">Spotify</span><span class="lsn__go">LISTEN</span></a></li><li><a href="https://music.apple.com/album/6817239744" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/apple.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">Apple Music</span><span class="lsn__go">LISTEN</span></a></li><li><a href="https://music.youtube.com/playlist?list=OLAK5uy_lo-ZxPGHuMaW61B3PE5z5JjQrNsaUyKjw" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/ytm.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">YouTube Music</span><span class="lsn__go">LISTEN</span></a></li><li><a href="https://www.melon.com/album/detail.htm?albumId=14606099" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/melon.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">Melon</span><span class="lsn__go">LISTEN</span></a></li><li><a href="https://www.genie.co.kr/detail/albumInfo?axnm=88196741" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/genie.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">Genie</span><span class="lsn__go">LISTEN</span></a></li><li><a href="https://music.bugs.co.kr/album/20843188" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/bugs.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">Bugs</span><span class="lsn__go">LISTEN</span></a></li><li><a href="https://www.music-flo.com/detail/album/463772852/albumtrack" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/flo.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">FLO</span><span class="lsn__go">LISTEN</span></a></li><li><a href="https://vibe.naver.com/album/38808816" target="_blank" rel="noopener"><span class="lsn__ic"><img data-src="../../../assets/listen/vibe.png" alt="" width="34" height="34" decoding="async"></span><span class="lsn__nm">VIBE</span><span class="lsn__go">LISTEN</span></a></li></ul></div></div>
 <script src="../../../assets/site.js" defer></script>
+<script>/* preview: ABOUT / CREDITS links land on the centred spots */
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href="#about"],a[href="#credits"]');if(!a||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  var pc=matchMedia(a.getAttribute('href')==='#about'?'(min-width:860px) and (min-height:640px)':'(min-width:601px) and (min-height:501px)').matches;if(!pc)return;
+  e.preventDefault();var t=document.querySelector(a.getAttribute('href')==='#about'?'.about__grid':'#credits .wrap');t.scrollIntoView({block:'center'});},true);</script>
 </body>
 </html>
 
