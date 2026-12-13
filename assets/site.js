@@ -273,7 +273,11 @@ b.addEventListener('click',e=>{let p=null;try{p=navigator.clipboard&&navigator.c
 // so a refresh stays where the visitor was instead of jumping back to that section.
 (function(){
   const go=el=>{if(!el.hasAttribute('tabindex')&&!el.matches('a[href],button,input,select,textarea'))el.setAttribute('tabindex','-1');
-    el.focus({preventScroll:true});el.scrollIntoView({block:'start'});};
+    el.focus({preventScroll:true});
+    // PC: About and Credits land centred under the nav, the same spots scrolling settles on (site.css scroll-snap)
+    const mid=el.id==='about'&&matchMedia('(min-width:860px) and (min-height:640px)').matches?el.querySelector('.about__grid')
+      :el.id==='credits'&&matchMedia('(min-width:601px) and (min-height:501px)').matches?el.querySelector('.wrap'):null;
+    if(mid)mid.scrollIntoView({block:'center'});else el.scrollIntoView({block:'start'});};
   document.addEventListener('click',e=>{if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;const id=decodeURIComponent(a.getAttribute('href').slice(1));
     const el=id&&document.getElementById(id);if(!el)return;e.preventDefault();go(el);});

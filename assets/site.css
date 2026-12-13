@@ -110,7 +110,7 @@ section{padding:clamp(72px,11vw,128px) 0}
 
 /* ---------- B. TRACKS: the chosen song's photo fills the room; the cards glide on a glossy floor ---------- */
 html.th-open{overflow:hidden}
-#tracks{position:relative;padding-top:clamp(60px,8vw,110px);padding-bottom:0;overflow:hidden;isolation:isolate}
+#tracks{position:relative;padding-top:clamp(60px,8vw,110px);padding-bottom:0;overflow:hidden;overflow:clip;isolation:isolate}
 .tback{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .tback i{position:absolute;inset:-60px;background:#000 50% 30%/cover no-repeat;filter:blur(34px) saturate(1.25) brightness(.42);opacity:0;transition:opacity 1.1s ease;
   animation:drift 24s ease-in-out infinite alternate}
@@ -280,7 +280,7 @@ html.th-open{overflow:hidden}
 
 /* ---------- E. CREDITS ---------- */
 /* no separate band or lines; centred like the tracklist (the odd last credit stays in the left column) */
-.credits{position:relative;isolation:isolate;text-align:center;padding-bottom:clamp(40px,6vw,72px)}
+.credits{position:relative;isolation:isolate;text-align:center;padding-bottom:clamp(72px,11vw,128px)}
 .credits::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60% 55% at 50% 45%,rgba(255,110,40,.07),rgba(255,110,40,0) 70%)}
 .credits h2{margin:0 0 28px;font-size:clamp(32px,5vw,52px)}
 .cgrid{display:grid;grid-template-columns:1fr;margin:0 auto;max-width:860px}
@@ -290,8 +290,7 @@ html.th-open{overflow:hidden}
 @media (min-width:760px){.cgrid{grid-template-columns:1fr 1fr;column-gap:64px}}
 
 /* ---------- OUTRO ---------- */
-.outro{text-align:center;position:relative;overflow:hidden}
-.outro::before{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 50% 110%,rgba(255,90,31,.45),rgba(255,90,31,0) 70%);pointer-events:none}
+.outro{text-align:center;position:relative;overflow:hidden;padding-bottom:clamp(24px,3vw,40px)}
 .outro .wrap{position:relative}
 .outro h2{margin:0;font-size:clamp(56px,13vw,150px)}
 .outro h2 span{background:linear-gradient(180deg,#fff 0%,var(--fire-2) 50%,var(--fire) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -309,7 +308,19 @@ html[lang="ko"] .outro p.outro__label{letter-spacing:.08em;font-size:12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:17px 30px;border-radius:999px;font-weight:800;font-size:16px;text-decoration:none;border:1px solid transparent;transition:transform .15s ease}
 .btn:active{transform:scale(.98)} .btn svg{width:22px;height:22px}
 @media (min-width:640px){.outro__btns{flex-direction:row}}
-footer{padding:28px 0 40px;border-top:1px solid var(--line);color:#857670;font-size:13px}
+footer{padding:28px 0 40px;color:#857670;font-size:13px;position:relative;isolation:isolate}
+/* the bottom glow sits behind the footer and the FOLLOW THE FIRE block, so it runs to the very bottom with no line */
+footer::before{content:"";position:absolute;left:0;right:0;bottom:0;height:clamp(460px,62vh,720px);z-index:-1;pointer-events:none;
+  background:radial-gradient(70% 62% at 50% 100%,rgba(255,90,31,.45),rgba(255,90,31,0) 70%)}
+/* PC: when a scroll stops near the tracklist, the YouTube/Instagram row, About or Credits, the page settles there,
+   on the same spots the links take you to (tracklist one screen under the nav; the others centred under the nav).
+   overflow:clip on #tracks (above) keeps .pyre visible to the page's snapping; overflow:hidden would hide it. */
+@media (min-width:601px) and (min-height:501px){
+  html{scroll-snap-type:y proximity}
+  #tracks .pyre{scroll-snap-align:start;scroll-margin-top:8px}
+  #tracks .more,#credits .wrap{scroll-snap-align:center}
+}
+@media (min-width:860px) and (min-height:640px){.about__grid{scroll-snap-align:center}}
 footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:center;text-align:center}
 footer a{color:var(--muted);text-decoration:none} footer a:hover{color:var(--fg)}
 
